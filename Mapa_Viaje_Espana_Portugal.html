@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa del Viaje — España & Portugal 2025</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --navy: #1B3A6B;
+    --gold: #B8860B;
+    --gold-light: #D4A017;
+    --cream: #FAF7F2;
+    --dark: #1A1A1A;
+    --mid: #555;
+    --light: #E8EDF5;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--cream); color: var(--dark); }
+
+  /* HEADER */
+  header {
+    background: var(--navy);
+    color: white;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 3px solid var(--gold);
+    position: sticky; top: 0; z-index: 1000;
+  }
+  header h1 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; }
+  header p  { font-size: 12px; color: #8AADCF; margin-top: 2px; font-weight: 300; }
+  .header-dates { font-size: 11px; color: var(--gold-light); font-weight: 500; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* CITY TABS */
+  .tabs-wrapper {
+    background: white;
+    border-bottom: 1px solid #e0e0e0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: sticky; top: 73px; z-index: 900;
+  }
+  .tabs-wrapper::-webkit-scrollbar { display: none; }
+  .tabs {
+    display: flex;
+    gap: 0;
+    min-width: max-content;
+    padding: 0 16px;
+  }
+  .tab {
+    padding: 12px 20px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mid);
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+  }
+  .tab:hover { color: var(--navy); background: #f5f7fa; }
+  .tab.active { color: var(--navy); border-bottom-color: var(--gold); font-weight: 600; }
+  .tab-emoji { margin-right: 5px; }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    height: calc(100vh - 115px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: white;
+    border-right: 1px solid #e0e0e0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .city-header {
+    padding: 20px 20px 12px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .city-title { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--navy); }
+  .city-subtitle { font-size: 11px; color: var(--mid); margin-top: 3px; }
+  .city-badge {
+    display: inline-block;
+    background: var(--navy);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-top: 6px;
+    letter-spacing: 0.5px;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    gap: 12px;
+    padding: 10px 20px;
+    background: #f8f9fb;
+    border-bottom: 1px solid #eee;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--mid);
+    font-weight: 500;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-hotel { background: #1B3A6B; }
+  .dot-restaurant { background: #C0392B; }
+  .dot-attraction { background: #27AE60; }
+  .dot-route { background: #E67E22; width: 18px; height: 3px; border-radius: 2px; }
+
+  /* POI LIST */
+  .poi-section { padding: 12px 20px 6px; }
+  .poi-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .poi-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-bottom: 3px;
+  }
+  .poi-item:hover { background: #f0f4fb; }
+  .poi-item.highlighted { background: #e8f0fd; }
+  .poi-icon {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .poi-icon.hotel { background: #1B3A6B; }
+  .poi-icon.restaurant { background: #C0392B; }
+  .poi-icon.attraction { background: #27AE60; }
+  .poi-info { flex: 1; min-width: 0; }
+  .poi-name { font-size: 12px; font-weight: 600; color: var(--dark); line-height: 1.3; }
+  .poi-detail { font-size: 10px; color: var(--mid); margin-top: 2px; line-height: 1.4; }
+  .poi-tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-weight: 600;
+    margin-top: 3px;
+  }
+  .poi-tag.hotel-tag { background: #E8EDF5; color: var(--navy); }
+  .poi-tag.rest-tag { background: #FDEDEC; color: #C0392B; }
+  .poi-tag.attr-tag { background: #E9F7EF; color: #27AE60; }
+
+  /* ROUTE INFO */
+  .route-info {
+    margin: 12px 20px;
+    background: #FFF8E8;
+    border: 1px solid #F0D060;
+    border-left: 3px solid var(--gold);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .route-title { font-size: 10px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .route-item { font-size: 11px; color: var(--dark); margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px; }
+  .route-item span { color: var(--mid); }
+
+  /* MAP */
+  #map { width: 100%; height: 100%; }
+
+  /* POPUP */
+  .leaflet-popup-content-wrapper {
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    border: none;
+    padding: 0;
+  }
+  .leaflet-popup-content { margin: 0; }
+  .popup-inner { padding: 14px 16px; min-width: 200px; }
+  .popup-type { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .popup-type.hotel { color: var(--navy); }
+  .popup-type.restaurant { color: #C0392B; }
+  .popup-type.attraction { color: #27AE60; }
+  .popup-name { font-size: 14px; font-weight: 700; color: var(--dark); font-family: 'Playfair Display', serif; margin-bottom: 4px; }
+  .popup-detail { font-size: 11px; color: var(--mid); line-height: 1.5; }
+  .popup-addr { font-size: 10px; color: #888; margin-top: 5px; }
+  .popup-gmaps {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 10px; padding: 6px 12px;
+    background: #1B3A6B; color: white;
+    border-radius: 6px; font-size: 10px; font-weight: 700;
+    text-decoration: none; font-family: 'Inter', sans-serif;
+    transition: background 0.15s;
+  }
+  .popup-gmaps:hover { background: #264d8f; }
+  .gmaps-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 5px; padding: 4px 10px;
+    background: #1B3A6B; color: white !important;
+    border-radius: 12px; font-size: 9px; font-weight: 700;
+    text-decoration: none; font-family: 'Inter', sans-serif;
+    transition: background 0.15s; white-space: nowrap;
+  }
+  .gmaps-btn:hover { background: #264d8f; }
+
+  /* OVERVIEW MAP toggle */
+  .overview-btn {
+    background: var(--navy);
+    color: white;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  .overview-btn:hover { background: #264d8f; }
+
+  .divider { height: 1px; background: #f0f0f0; margin: 4px 0; }
+
+  /* Mobile */
+  @media (max-width: 700px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: 45vh 55vh; }
+    header { padding: 12px 16px; }
+    header h1 { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>✈ España & Portugal 2025</h1>
+    <p>Mapa interactivo del viaje · Hoteles, restaurantes y atracciones</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="header-dates">28 Mayo — 14 Jun</div>
+    <button class="overview-btn" onclick="showOverview()">🗺 Vista general</button>
+  </div>
+</header>
+
+<div class="tabs-wrapper">
+  <div class="tabs" id="tabs"></div>
+</div>
+
+<div class="main">
+  <div class="sidebar" id="sidebar"></div>
+  <div id="map"></div>
+</div>
+
+<script>
+const CITIES = [
+  {
+    id: "madrid1", name: "Madrid", subtitle: "Llegada · Días 1, 15-18", emoji: "🏙",
+    days: "28 May / 11-14 Jun",
+    center: [40.4168, -3.7038], zoom: 14,
+    pois: [
+      { type:"hotel", name:"Hostal Santa Cruz", detail:"Hotel base para los últimos días en Madrid", addr:"Zona Plaza Mayor / Puerta del Sol", lat:40.4152, lng:-3.7075 },
+      { type:"attraction", name:"Puerta del Sol", detail:"Centro neurálgico de Madrid", addr:"Plaza Puerta del Sol", lat:40.4168, lng:-3.7038 },
+      { type:"attraction", name:"Plaza Mayor", detail:"Plaza histórica emblemática de Madrid", addr:"Plaza Mayor, Madrid", lat:40.4154, lng:-3.7074 },
+      { type:"attraction", name:"Gran Vía", detail:"Arteria comercial principal. Zara, El Corte Inglés, teatros", addr:"Gran Vía, Madrid", lat:40.4200, lng:-3.7025 },
+      { type:"attraction", name:"El Corte Inglés Callao", detail:"9 pisos. Perfumes, moda, supermercado gourmet", addr:"Callao, Madrid", lat:40.4201, lng:-3.7050 },
+      { type:"attraction", name:"Mercado de San Miguel", detail:"Tapas premium y ambiente de mercado gourmet", addr:"Plaza de San Miguel s/n", lat:40.4152, lng:-3.7088 },
+      { type:"restaurant", name:"Taberna La Daniela", detail:"Cocido madrileño clásico, tranquilo", addr:"Calle Goya 26", lat:40.4240, lng:-3.6820 },
+      { type:"restaurant", name:"Mercado de San Ildefonso", detail:"Gourmet y ambiente joven", addr:"Calle Fuencarral 57", lat:40.4226, lng:-3.7010 },
+      { type:"restaurant", name:"Casa Lucio", detail:"Huevos rotos y cocina castellana clásica", addr:"Cava Baja 35, La Latina", lat:40.4125, lng:-3.7095 },
+      { type:"attraction", name:"Aeropuerto MAD / Barajas", detail:"Terminal de llegadas y devolución de auto (Car Return)", addr:"Barajas, Madrid", lat:40.4719, lng:-3.5626 },
+    ],
+    routes: [
+      { label:"A pie · Centro histórico", desc:"Puerta del Sol → Plaza Mayor → Mercado San Miguel (15 min)", type:"walk" },
+      { label:"En auto · Aeropuerto → Centro", desc:"MAD → Hotel: 30-40 min por M-30 / M-40", type:"drive" },
+    ]
+  },
+  {
+    id: "oviedo", name: "Oviedo", subtitle: "Días 2-3 · 29-30 Mayo", emoji: "🌿",
+    days: "29-30 Mayo",
+    center: [43.3614, -5.8493], zoom: 15,
+    pois: [
+      { type:"hotel", name:"Hotel Astures", detail:"Centro histórico de Oviedo", addr:"Centro de Oviedo", lat:43.3614, lng:-5.8493 },
+      { type:"attraction", name:"Catedral de San Salvador", detail:"Catedral gótica, Patrimonio UNESCO. Cámara Santa", addr:"Plaza de Alfonso II El Casto", lat:43.3632, lng:-5.8479 },
+      { type:"attraction", name:"Calle Gascona — La Sidra", detail:"La calle de las sidrerías. Imprescindible de noche", addr:"Calle Gascona, Oviedo", lat:43.3600, lng:-5.8470 },
+      { type:"attraction", name:"Plaza del Fontán", detail:"Mercado histórico y corazón del casco viejo", addr:"Plaza del Fontán, Oviedo", lat:43.3604, lng:-5.8487 },
+      { type:"restaurant", name:"El Molín de la Pedrera", detail:"Cocina asturiana de mercado. Muy recomendado", addr:"Calle Juan Latas 6", lat:43.3608, lng:-5.8461 },
+      { type:"restaurant", name:"Sidrería El Ferroviario", detail:"Sidra asturiana y tabla de quesos", addr:"Jovellanos 7, Oviedo", lat:43.3617, lng:-5.8498 },
+      { type:"restaurant", name:"Casa Fermín", detail:"El clásico de Oviedo, más formal", addr:"San Francisco 8, Oviedo", lat:43.3628, lng:-5.8508 },
+    ],
+    routes: [
+      { label:"A pie · Casco histórico", desc:"Hotel → Catedral → Plaza del Fontán → Gascona (20 min circular)", type:"walk" },
+      { label:"En auto · Madrid → Oviedo", desc:"A-1 hasta Burgos, luego A-66 hacia el norte. 450 km · 4.5 hrs", type:"drive" },
+    ]
+  },
+  {
+    id: "covadonga", name: "Covadonga", subtitle: "Día 3 · 30 Mayo", emoji: "⛪",
+    days: "30 Mayo (excursión)",
+    center: [43.3468, -5.0607], zoom: 14,
+    pois: [
+      { type:"attraction", name:"Basílica de Covadonga", detail:"Basílica rosa neorománica. Entrada libre. Símbolo de la Reconquista", addr:"Covadonga, Asturias", lat:43.3468, lng:-5.0607 },
+      { type:"attraction", name:"Santa Cueva", detail:"Cueva sagrada con la Virgen de Covadonga 'La Santina'. Escaleras", addr:"Covadonga, Asturias", lat:43.3460, lng:-5.0590 },
+      { type:"attraction", name:"Lagos de Covadonga", detail:"Lagos glaciares en los Picos de Europa. A 12 km de la basílica", addr:"Picos de Europa", lat:43.2500, lng:-4.9900 },
+      { type:"restaurant", name:"Bar El Molín — Cangas de Onís", detail:"Pintxos y sidra con vistas al Sella. Junto al puente romano", addr:"Cangas de Onís, cerca del puente romano", lat:43.3490, lng:-5.1280 },
+      { type:"restaurant", name:"Restaurante Los Arcos", detail:"Menú del día sencillo, bien valorado", addr:"Cangas de Onís, Asturias", lat:43.3497, lng:-5.1300 },
+    ],
+    routes: [
+      { label:"En auto · Oviedo → Covadonga", desc:"A-8 este hasta Infiesto, luego AS-262. 75 km · 1 hr", type:"drive" },
+      { label:"A pie · Basílica → Santa Cueva", desc:"Camino de escaleras de piedra. Lento, 10-15 min", type:"walk" },
+    ]
+  },
+  {
+    id: "santiago", name: "Santiago", subtitle: "Días 4-5 · 31 May-1 Jun", emoji: "✝",
+    days: "31 Mayo - 1 Jun",
+    center: [42.8805, -8.5447], zoom: 15,
+    pois: [
+      { type:"hotel", name:"Hotel Alameda Rooms", detail:"Casco histórico, cerca de la Catedral", addr:"Zona Alameda, Santiago de Compostela", lat:42.8760, lng:-8.5430 },
+      { type:"attraction", name:"Catedral del Apóstol Santiago", detail:"Meta del Camino de Santiago. Misa del Peregrino domingos 1 PM. El Botafumeiro", addr:"Praza do Obradoiro", lat:42.8805, lng:-8.5447 },
+      { type:"attraction", name:"Praza do Obradoiro", detail:"La plaza más famosa de Galicia. Frente a la catedral", addr:"Praza do Obradoiro, Santiago", lat:42.8801, lng:-8.5445 },
+      { type:"attraction", name:"Praza da Quintana", detail:"La más tranquila y fotogénica del casco histórico", addr:"Praza da Quintana, Santiago", lat:42.8800, lng:-8.5432 },
+      { type:"attraction", name:"Mercado de Abastos", detail:"El más famoso de Galicia. Quesos, empanada, pulpo al momento", addr:"Rúa das Ameas, Santiago", lat:42.8783, lng:-8.5418 },
+      { type:"attraction", name:"Parque de la Alameda", detail:"Jardín con vistas a la catedral. Muchos bancos para descansar", addr:"Alameda, Santiago", lat:42.8750, lng:-8.5440 },
+      { type:"restaurant", name:"Restaurante Asesino", detail:"Pulpo y mariscos, clásico de Santiago", addr:"Plaza Universidad 16, Santiago", lat:42.8799, lng:-8.5443 },
+      { type:"restaurant", name:"A Barrola", detail:"Cocina gallega auténtica con terraza. Buen albariño", addr:"Rúa do Franco 29, Santiago", lat:42.8795, lng:-8.5442 },
+      { type:"restaurant", name:"O Gato Negro", detail:"Mariscos y vino albariño. Muy local, pequeño y auténtico", addr:"Rúa da Raíña 3, Santiago", lat:42.8808, lng:-8.5433 },
+    ],
+    routes: [
+      { label:"A pie · Casco histórico", desc:"Hotel → Catedral → Quintana → Mercado Abastos (25 min circular)", type:"walk" },
+      { label:"En auto · Oviedo → Santiago", desc:"A-8 oeste hasta Lugo, AP-53 directo. 310 km · 3 hrs", type:"drive" },
+    ]
+  },
+  {
+    id: "oporto", name: "Oporto", subtitle: "Días 6-7 · 2-3 Jun", emoji: "🍷",
+    days: "2-3 Junio",
+    center: [41.1480, -8.6110], zoom: 14,
+    pois: [
+      { type:"hotel", name:"Hotel Underground Batalha Studios", detail:"Zona Batalha, centro de Oporto", addr:"Zona Batalha, Oporto", lat:41.1490, lng:-8.6090 },
+      { type:"attraction", name:"Librería Lello", detail:"Una de las más bellas del mundo. Reserva en livrariAlello.pt", addr:"Rua das Carmelitas 144, Oporto", lat:41.1470, lng:-8.6148 },
+      { type:"attraction", name:"Estación de São Bento", detail:"Cubierta de azulejos azules preciosos. Entrada libre", addr:"Praça Almeida Garrett, Oporto", lat:41.1458, lng:-8.6103 },
+      { type:"attraction", name:"Barrio de la Ribeira", detail:"Casas de colores frente al río Duero. Muy fotogénico", addr:"Ribeira, Oporto", lat:41.1413, lng:-8.6140 },
+      { type:"attraction", name:"Puente Dom Luis I", detail:"Puente icónico de hierro sobre el Duero. Vistas panorámicas", addr:"Pont D. Luis I, Oporto", lat:41.1402, lng:-8.6105 },
+      { type:"attraction", name:"Bodegas de Vila Nova de Gaia", detail:"Graham's, Sandeman, Taylor's — vino de Oporto al otro lado del puente", addr:"Vila Nova de Gaia, Oporto", lat:41.1380, lng:-8.6125 },
+      { type:"restaurant", name:"Café Majestic", detail:"El café más bello de la ciudad. Belle Époque", addr:"Rua Santa Catarina 112, Oporto", lat:41.1487, lng:-8.6077 },
+      { type:"restaurant", name:"Taberna dos Mercadores", detail:"Cocina portuguesa de mercado, informal y buena", addr:"Rua dos Mercadores 36, Oporto", lat:41.1438, lng:-8.6130 },
+      { type:"restaurant", name:"DOP — Rui Paula", detail:"Mejor restaurante de Oporto. Alta cocina portuguesa. Reserva", addr:"Largo São Domingos 18, Oporto", lat:41.1460, lng:-8.6140 },
+    ],
+    routes: [
+      { label:"En auto · Santiago → Oporto", desc:"A-9 sur hasta Vigo, A-3 hasta Oporto. Cruza el Puente del Miño. 240 km · 2.5 hrs", type:"drive" },
+      { label:"En Uber · Por la ciudad", desc:"Oporto tiene muchas colinas — mejor Uber que caminar. Ribeira, Librería Lello, Bodegas", type:"uber" },
+    ]
+  },
+  {
+    id: "fatima", name: "Fátima", subtitle: "Días 8-9 · 4-5 Jun", emoji: "🕊",
+    days: "4-5 Junio",
+    center: [39.6277, -8.6743], zoom: 15,
+    pois: [
+      { type:"hotel", name:"Hotel Santo Antonio de Fátima", detail:"A 2 min del Santuario", addr:"Zona del Santuario, Fátima", lat:39.6285, lng:-8.6735 },
+      { type:"attraction", name:"Capilla de las Apariciones", detail:"El corazón del Santuario. Donde se aparecía la Virgen en 1917", addr:"Santuário de Fátima", lat:39.6278, lng:-8.6744 },
+      { type:"attraction", name:"Basílica de Nuestra Señora del Rosario", detail:"Basílica principal del santuario, 1953. Sillas disponibles", addr:"Santuário de Fátima", lat:39.6270, lng:-8.6748 },
+      { type:"attraction", name:"Basílica de la Santísima Trinidad", detail:"Basílica nueva y enorme. Moderna y espectacular", addr:"Santuário de Fátima", lat:39.6295, lng:-8.6742 },
+      { type:"attraction", name:"Casas de los Videntes — Aljustrel", detail:"Casas de Jacinta, Francisco y Lucía. 5 min en auto", addr:"Aljustrel, Fátima", lat:39.6204, lng:-8.6792 },
+      { type:"attraction", name:"Monasterio de Batalha", detail:"Patrimonio UNESCO. A 20 min en auto. Impresionante gótico manuelino", addr:"Batalha, Portugal", lat:39.6600, lng:-8.8240 },
+      { type:"attraction", name:"Óbidos", detail:"Pueblo medieval amurallado. Uno de los más bonitos de Portugal. 40 min en auto", addr:"Óbidos, Portugal", lat:39.3614, lng:-9.1576 },
+      { type:"restaurant", name:"Restaurante Cozinha do Convento", detail:"Buena calidad cerca del santuario", addr:"Centro de Fátima", lat:39.6272, lng:-8.6760 },
+      { type:"restaurant", name:"Restaurante Tia Alice", detail:"Cocina portuguesa casera, muy valorada. 20 min en auto", addr:"Rua do Adro 3, Batalha", lat:39.6597, lng:-8.8236 },
+    ],
+    routes: [
+      { label:"En auto · Oporto → Fátima", desc:"A1 sur directo. 200 km · 2 hrs", type:"drive" },
+      { label:"A pie · Santuario completo", desc:"Capilla → Basílica del Rosario → Basílica Trinidad. Suelo de mármol plano. 30-40 min", type:"walk" },
+    ]
+  },
+  {
+    id: "lisboa", name: "Lisboa", subtitle: "Días 10-11 · 6-7 Jun", emoji: "🌅",
+    days: "6-7 Junio",
+    center: [38.7169, -9.1399], zoom: 13,
+    pois: [
+      { type:"hotel", name:"Hotel ibis Styles Lisboa Centro Liberdade NE", detail:"Avenida da Liberdade — la mejor ubicación de Lisboa", addr:"Avenida da Liberdade, Lisboa", lat:38.7192, lng:-9.1470 },
+      { type:"attraction", name:"Avenida da Liberdade", detail:"La arteria principal. Plana, con cafés, tiendas de lujo y mucha sombra", addr:"Avenida da Liberdade, Lisboa", lat:38.7190, lng:-9.1470 },
+      { type:"attraction", name:"Pastéis de Belém", detail:"Los originales desde 1837. Come 2 o 3, calientes con canela", addr:"Rua de Belém 84-92, Lisboa", lat:38.6978, lng:-9.2030 },
+      { type:"attraction", name:"Monasterio de los Jerónimos", detail:"Patrimonio UNESCO. Gótico manuelino impresionante. Reserva", addr:"Praça do Império, Belém, Lisboa", lat:38.6978, lng:-9.2062 },
+      { type:"attraction", name:"Torre de Belém", detail:"Ícono de Lisboa frente al Tajo", addr:"Av. Brasília, Belém, Lisboa", lat:38.6916, lng:-9.2160 },
+      { type:"attraction", name:"Barrio Alfama", detail:"El barrio más antiguo. Callejuelas con historia y Fado", addr:"Alfama, Lisboa", lat:38.7127, lng:-9.1310 },
+      { type:"attraction", name:"Mirador Parque Eduardo VII", detail:"Panorámica de Lisboa. Hay elevador — sin escaleras", addr:"Parque Eduardo VII, Lisboa", lat:38.7275, lng:-9.1510 },
+      { type:"attraction", name:"Basílica da Estrela", detail:"Misa los domingos, 10 min en taxi", addr:"Praça da Estrela, Lisboa", lat:38.7130, lng:-9.1620 },
+      { type:"restaurant", name:"Solar dos Presuntos", detail:"Marisco y bacalao de primera categoría", addr:"Rua das Portas de Santo Antão 150, Lisboa", lat:38.7168, lng:-9.1400 },
+      { type:"restaurant", name:"Cervejaria Ramiro", detail:"El mejor marisco de Lisboa. Reserva obligatoria", addr:"Av. Almirante Reis 1, Lisboa", lat:38.7202, lng:-9.1353 },
+      { type:"restaurant", name:"Taberna da Rua das Flores", detail:"Cocina portuguesa sin pretensiones, lleno de locales", addr:"Rua das Flores 103, Lisboa", lat:38.7105, lng:-9.1420 },
+    ],
+    routes: [
+      { label:"En auto · Fátima → Lisboa", desc:"A1 sur directo. 130 km · 1.5 hrs", type:"drive" },
+      { label:"En tuk-tuk o Uber · Ciudad", desc:"Lisboa tiene colinas — Alfama, Belém: usa Uber. La Avenida es plana y caminable", type:"uber" },
+      { label:"A pie · Avenida da Liberdade", desc:"Hotel → Rossio → Chiado. 20 min caminando cuesta abajo por la Avenida", type:"walk" },
+    ]
+  },
+  {
+    id: "sevilla", name: "Sevilla", subtitle: "Días 12-13 · 8-9 Jun", emoji: "☀",
+    days: "8-9 Junio",
+    center: [37.3891, -5.9845], zoom: 15,
+    pois: [
+      { type:"hotel", name:"Petit Palace Canalejas", detail:"Pleno centro histórico de Sevilla", addr:"Calle Canalejas, Sevilla", lat:37.3888, lng:-5.9925 },
+      { type:"attraction", name:"Catedral de Sevilla y La Giralda", detail:"La catedral gótica más grande del mundo. Reserva en catedralsevilla.es", addr:"Av. de la Constitución s/n, Sevilla", lat:37.3861, lng:-5.9926 },
+      { type:"attraction", name:"Real Alcázar de Sevilla", detail:"Palacio real. Lo más impresionante. Reserva en alcazarsevilla.org", addr:"Patio de Banderas s/n, Sevilla", lat:37.3834, lng:-5.9917 },
+      { type:"attraction", name:"Barrio de Santa Cruz", detail:"Barrio judío medieval con callejuelas, sombra y flores", addr:"Barrio Santa Cruz, Sevilla", lat:37.3856, lng:-5.9893 },
+      { type:"attraction", name:"Plaza de España", detail:"Uno de los lugares más bonitos de España. Mejor al atardecer", addr:"Av. Isabel la Católica, Sevilla", lat:37.3773, lng:-5.9871 },
+      { type:"attraction", name:"La Casa del Flamenco", detail:"Show íntimo y auténtico. Sillas cómodas. ~1 hora, 20-25 EUR", addr:"Ximénez de Enciso 28, Sevilla", lat:37.3867, lng:-5.9900 },
+      { type:"restaurant", name:"Bar El Rinconcillo", detail:"El bar de tapas más antiguo de la ciudad (1670)", addr:"Calle Gerona 40, Sevilla", lat:37.3924, lng:-5.9932 },
+      { type:"restaurant", name:"Eslava", detail:"Las mejores tapas de Sevilla según los críticos. Triana", addr:"Calle Eslava 3, Triana, Sevilla", lat:37.3882, lng:-6.0028 },
+      { type:"restaurant", name:"La Azotea", detail:"Cocina sevillana moderna, muy buena", addr:"Jesús del Gran Poder 31, Sevilla", lat:37.3930, lng:-5.9985 },
+    ],
+    routes: [
+      { label:"En auto · Lisboa → Sevilla", desc:"A-5 hacia Badajoz, A-66/E-803. 430 km · 4.5 hrs. Para en Badajoz", type:"drive" },
+      { label:"A pie · Centro histórico (mañana temprano)", desc:"Hotel → Catedral → Alcázar → Sta. Cruz. 30 min. Sal antes de las 11 AM", type:"walk" },
+      { label:"A pie · Atardecer", desc:"Hotel → Plaza de España → paseo por el río. Sal a las 7 PM cuando baja el calor", type:"walk" },
+    ]
+  },
+  {
+    id: "cordoba", name: "Córdoba", subtitle: "Día 14 · 10 Jun", emoji: "🕌",
+    days: "10 Junio",
+    center: [37.8882, -4.7794], zoom: 15,
+    pois: [
+      { type:"hotel", name:"Hospedería Los Ángeles", detail:"En la Judería, a pasos de La Mezquita", addr:"Casco histórico de Córdoba", lat:37.8885, lng:-4.7807 },
+      { type:"attraction", name:"La Mezquita-Catedral de Córdoba", detail:"Monumento más impresionante de Europa. Reserva en mezquita-catedraldecordoba.es", addr:"Calle Cardenal Herrero 1, Córdoba", lat:37.8789, lng:-4.7797 },
+      { type:"attraction", name:"La Judería de Córdoba", detail:"Barrio judío medieval. Calles estrechas con sombra y flores. Perfecto al atardecer", addr:"Judería, Córdoba", lat:37.8800, lng:-4.7810 },
+      { type:"attraction", name:"Alcázar de los Reyes Cristianos", detail:"Fortaleza real con jardines. Muy cerca de La Mezquita", addr:"Campo Santo de los Mártires s/n, Córdoba", lat:37.8766, lng:-4.7832 },
+      { type:"attraction", name:"Patios de Córdoba", detail:"Los famosos patios con flores. Mejor en mayo (concurso), también en junio", addr:"Barrio de San Basilio, Córdoba", lat:37.8794, lng:-4.7840 },
+      { type:"restaurant", name:"Taberna Salinas", detail:"Rabo de toro y cocina cordobesa clásica. Auténtico", addr:"Calle Tundidores 3, Córdoba", lat:37.8808, lng:-4.7782 },
+      { type:"restaurant", name:"El Churrasco", detail:"Carnes y cocina cordobesa en plena Judería", addr:"Calle Romero 16, Córdoba", lat:37.8806, lng:-4.7808 },
+      { type:"restaurant", name:"Casa Pepe de la Judería", detail:"Cocina andaluza en un patio cordobés precioso", addr:"Calle Romero 1, Córdoba", lat:37.8803, lng:-4.7802 },
+    ],
+    routes: [
+      { label:"En auto · Sevilla → Córdoba", desc:"A-4 directo. 145 km · 1.5 hrs", type:"drive" },
+      { label:"A pie · La Judería completa", desc:"Hotel → Mezquita → Alcázar → Patios. 40 min circular. Todo con sombra", type:"walk" },
+    ]
+  },
+  {
+    id: "aranjuez", name: "Aranjuez", subtitle: "Día 18 · 14 Jun", emoji: "🌹",
+    days: "14 Junio (excursión)",
+    center: [40.0345, -3.6052], zoom: 14,
+    pois: [
+      { type:"attraction", name:"Palacio Real de Aranjuez", detail:"Residencia de verano de los reyes españoles. Patrimonio UNESCO", addr:"Plaza de Parejas s/n, Aranjuez", lat:40.0354, lng:-3.6082 },
+      { type:"attraction", name:"Jardines del Palacio", detail:"Exuberantes jardines. Hay carritos de golf disponibles para no caminar", addr:"Jardines, Aranjuez", lat:40.0368, lng:-3.6040 },
+      { type:"restaurant", name:"Casa José", detail:"El mejor restaurante de Aranjuez. Cocina de producto local. Reserva", addr:"Calle Abastos 32, Aranjuez", lat:40.0333, lng:-3.6043 },
+      { type:"restaurant", name:"El Rana Verde", detail:"Terraza frente al río Tajo. Clásico de Aranjuez", addr:"Calle Reina 2, Aranjuez", lat:40.0330, lng:-3.6088 },
+    ],
+    routes: [
+      { label:"En auto · Madrid → Aranjuez", desc:"A-4 sur. 50 km · 45 min muy cómodos", type:"drive" },
+      { label:"A pie · Palacio y Jardines", desc:"Palacio → Jardines del Príncipe. 1.5 km, muy llano, carritos disponibles", type:"walk" },
+    ]
+  }
+];
+
+// ── Map init ──────────────────────────────────────────────────────
+const map = L.map('map', { zoomControl: true });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap contributors, © CARTO',
+  maxZoom: 19
+}).addTo(map);
+
+// ── Custom icons ──────────────────────────────────────────────────
+function makeIcon(color, emoji) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:34px;height:34px;background:${color};border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">
+             <span style="transform:rotate(45deg);font-size:14px;line-height:1;">${emoji}</span>
+           </div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 34],
+    popupAnchor: [0, -36]
+  });
+}
+
+const icons = {
+  hotel:      makeIcon('#1B3A6B', '🏨'),
+  restaurant: makeIcon('#C0392B', '🍽'),
+  attraction: makeIcon('#27AE60', '📍'),
+};
+
+// Route line colors
+const routeColors = { walk: '#E67E22', drive: '#8E44AD', uber: '#1abc9c' };
+
+// State
+let currentCity = null;
+let markers = [];
+let routeLines = [];
+
+// ── BUILD TABS ────────────────────────────────────────────────────
+const tabsEl = document.getElementById('tabs');
+CITIES.forEach(city => {
+  const tab = document.createElement('div');
+  tab.className = 'tab';
+  tab.id = 'tab-' + city.id;
+  tab.innerHTML = `<span class="tab-emoji">${city.emoji}</span>${city.name}`;
+  tab.onclick = () => showCity(city);
+  tabsEl.appendChild(tab);
+});
+
+// ── SHOW CITY ─────────────────────────────────────────────────────
+function showCity(city) {
+  // Update tabs
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + city.id).classList.add('active');
+
+  // Clear map
+  markers.forEach(m => map.removeLayer(m));
+  routeLines.forEach(l => map.removeLayer(l));
+  markers = []; routeLines = [];
+
+  // Fly to city
+  map.flyTo(city.center, city.zoom, { duration: 0.8 });
+
+  // Add markers
+  city.pois.forEach(poi => {
+    const gmUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(poi.name + ' ' + poi.addr)}`;
+    const gmDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lng}`;
+    const marker = L.marker([poi.lat, poi.lng], { icon: icons[poi.type] })
+      .addTo(map)
+      .bindPopup(`
+        <div class="popup-inner">
+          <div class="popup-type ${poi.type}">${poi.type === 'hotel' ? '🏨 HOTEL' : poi.type === 'restaurant' ? '🍽 RESTAURANTE' : '📍 ATRACCIÓN'}</div>
+          <div class="popup-name">${poi.name}</div>
+          <div class="popup-detail">${poi.detail}</div>
+          <div class="popup-addr">📌 ${poi.addr}</div>
+          <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+            <a class="popup-gmaps" href="${gmUrl}" target="_blank" rel="noopener">🔍 Ver lugar</a>
+            <a class="popup-gmaps" href="${gmDirUrl}" target="_blank" rel="noopener" style="background:#27AE60;">🧭 Cómo llegar</a>
+          </div>
+        </div>
+      `, { maxWidth: 280 });
+    markers.push(marker);
+  });
+
+  // Build sidebar
+  buildSidebar(city);
+  currentCity = city;
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────
+function buildSidebar(city) {
+  const sb = document.getElementById('sidebar');
+
+  // Group POIs but keep their GLOBAL index from city.pois
+  const grouped = { hotel: [], attraction: [], restaurant: [] };
+  city.pois.forEach((poi, globalIdx) => {
+    grouped[poi.type]?.push({ poi, globalIdx });
+  });
+
+  let html = `
+    <div class="city-header">
+      <div class="city-title">${city.emoji} ${city.name}</div>
+      <div class="city-subtitle">${city.subtitle}</div>
+      <div class="city-badge">${city.days}</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="dot dot-hotel"></div>Hotel</div>
+      <div class="legend-item"><div class="dot dot-restaurant"></div>Restaurante</div>
+      <div class="legend-item"><div class="dot dot-attraction"></div>Atracción</div>
+      <div class="legend-item"><div class="dot dot-route" style="background:#E67E22"></div>A pie</div>
+      <div class="legend-item"><div class="dot dot-route" style="background:#8E44AD"></div>En auto</div>
+    </div>`;
+
+  if (grouped.hotel.length) {
+    html += `<div class="poi-section"><div class="poi-section-title">🏨 Hotel</div>`;
+    grouped.hotel.forEach(({ poi, globalIdx }) => { html += poiHTML(poi, globalIdx); });
+    html += `</div><div class="divider"></div>`;
+  }
+  if (grouped.attraction.length) {
+    html += `<div class="poi-section"><div class="poi-section-title">📍 Puntos de interés</div>`;
+    grouped.attraction.forEach(({ poi, globalIdx }) => { html += poiHTML(poi, globalIdx); });
+    html += `</div><div class="divider"></div>`;
+  }
+  if (grouped.restaurant.length) {
+    html += `<div class="poi-section"><div class="poi-section-title">🍽 Restaurantes</div>`;
+    grouped.restaurant.forEach(({ poi, globalIdx }) => { html += poiHTML(poi, globalIdx); });
+    html += `</div><div class="divider"></div>`;
+  }
+
+  if (city.routes?.length) {
+    html += `<div class="route-info"><div class="route-title">🗺 Rutas</div>`;
+    city.routes.forEach(r => {
+      const ic = r.type === 'walk' ? '🚶' : r.type === 'drive' ? '🚗' : '📱';
+      html += `<div class="route-item">${ic} <div><strong>${r.label}</strong><br><span>${r.desc}</span></div></div>`;
+    });
+    html += `</div>`;
+  }
+
+  sb.innerHTML = html;
+
+  // Bind click handlers using global index — now IDs match markers[] exactly
+  city.pois.forEach((poi, globalIdx) => {
+    const el = document.getElementById('poi-' + globalIdx);
+    if (!el) return;
+    // Click on card body (not the gmaps link) → fly + popup
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.gmaps-btn')) return; // let link open normally
+      map.flyTo([poi.lat, poi.lng], 17, { duration: 0.7 });
+      setTimeout(() => markers[globalIdx]?.openPopup(), 500);
+      document.querySelectorAll('.poi-item').forEach(x => x.classList.remove('highlighted'));
+      el.classList.add('highlighted');
+    });
+  });
+}
+
+function poiHTML(poi, globalIdx) {
+  const icon = poi.type === 'hotel' ? '🏨' : poi.type === 'restaurant' ? '🍽' : '📍';
+  const tagClass = poi.type === 'hotel' ? 'hotel-tag' : poi.type === 'restaurant' ? 'rest-tag' : 'attr-tag';
+  const tagLabel = poi.type === 'hotel' ? 'Hotel' : poi.type === 'restaurant' ? 'Restaurante' : 'Visita';
+  const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(poi.name + ' ' + poi.addr)}`;
+  return `
+    <div class="poi-item" id="poi-${globalIdx}" style="cursor:pointer;">
+      <div class="poi-icon ${poi.type}">${icon}</div>
+      <div class="poi-info">
+        <div class="poi-name">${poi.name}</div>
+        <div class="poi-detail">${poi.detail}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;">
+          <span class="poi-tag ${tagClass}">${tagLabel}</span>
+          <a class="gmaps-btn" href="${gmapsUrl}" target="_blank" rel="noopener">
+            📍 Ver en Google Maps
+          </a>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── OVERVIEW ──────────────────────────────────────────────────────
+function showOverview() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  markers.forEach(m => map.removeLayer(m));
+  routeLines.forEach(l => map.removeLayer(l));
+  markers = []; routeLines = [];
+
+  // All city centers as markers
+  CITIES.forEach(city => {
+    const m = L.marker(city.center, {
+      icon: L.divIcon({
+        className:'',
+        html:`<div style="background:var(--navy,#1B3A6B);color:white;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:700;border:2px solid #B8860B;box-shadow:0 2px 8px rgba(0,0,0,0.3);white-space:nowrap;font-family:Inter,sans-serif;">${city.emoji} ${city.name}</div>`,
+        iconSize:[120,28], iconAnchor:[60,14]
+      })
+    }).addTo(map).on('click', () => showCity(city));
+    markers.push(m);
+  });
+
+  // Route line through all cities in order
+  const routeCoords = CITIES.map(c => c.center);
+  const line = L.polyline(routeCoords, { color:'#B8860B', weight:2.5, dashArray:'8 6', opacity:0.7 }).addTo(map);
+  routeLines.push(line);
+
+  map.fitBounds(L.latLngBounds(routeCoords).pad(0.08));
+
+  // Sidebar overview
+  const sb = document.getElementById('sidebar');
+  sb.innerHTML = `
+    <div class="city-header">
+      <div class="city-title">🗺 Ruta completa</div>
+      <div class="city-subtitle">España & Portugal · 18 días</div>
+      <div class="city-badge">28 Mayo — 14 Junio 2025</div>
+    </div>
+    <div class="legend" style="flex-wrap:wrap;">
+      <div class="legend-item"><div class="dot dot-hotel"></div>Hotel</div>
+      <div class="legend-item"><div class="dot dot-restaurant"></div>Restaurante</div>
+      <div class="legend-item"><div class="dot dot-attraction"></div>Atracción</div>
+    </div>
+    <div class="poi-section"><div class="poi-section-title">Ciudades del itinerario</div>
+    ${CITIES.map((c,i) => `
+      <div class="poi-item" onclick="showCity(CITIES[${i}])">
+        <div class="poi-icon attraction" style="background:#1B3A6B;font-size:16px;">${c.emoji}</div>
+        <div class="poi-info">
+          <div class="poi-name">${c.name}</div>
+          <div class="poi-detail">${c.days} · ${c.pois.length} puntos de interés</div>
+        </div>
+      </div>`).join('')}
+    </div>`;
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+showOverview();
+</script>
+</body>
+</html>
